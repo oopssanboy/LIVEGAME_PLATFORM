@@ -1,0 +1,182 @@
+
+name: livegame-control
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: livegame
+      POSTGRES_USER: livegame
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-livegame_dev}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U livegame -d livegame"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - control
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - control
+
+  api:
+    build:
+      context: ../../apps/api
+      dockerfile: Dockerfile
+    command: ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
+    env_file:
+      - ../env/.env
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      REDIS_HOST: redis
+      QUEUE_CONNECTION: redis
+      BROADCAST_CONNECTION: reverb
+      WORKER_AGENT_URL: http://worker-agent:9100
+      WORKER_AGENT_TOKEN: ${WORKER_AGENT_TOKEN:?WORKER_AGENT_TOKEN is required}
+      WORKER_AGENT_TIMEOUT: 20
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ../../apps/api:/var/www/html
+    ports:
+      - "8000:8000"
+    networks:
+      - control
+
+  horizon:
+    build:
+      context: ../../apps/api
+      dockerfile: Dockerfile
+    command: ["php", "artisan", "horizon"]
+    env_file:
+      - ../env/.env
+    environment:
+      DB_HOST: postgres
+      REDIS_HOST: redis
+      QUEUE_CONNECTION: redis
+      WORKER_AGENT_URL: http://worker-agent:9100
+      WORKER_AGENT_TOKEN: ${WORKER_AGENT_TOKEN:?WORKER_AGENT_TOKEN is required}
+      WORKER_AGENT_TIMEOUT: 20
+    depends_on:
+      api:
+        condition: service_started
+      redis:
+        condition: service_healthy
+    volumes:
+      - ../../apps/api:/var/www/html
+    networks:
+      - control
+
+  scheduler:
+    build:
+      context: ../../apps/api
+      dockerfile: Dockerfile
+    command: ["php", "artisan", "schedule:work"]
+    env_file:
+      - ../env/.env
+    environment:
+      DB_HOST: postgres
+      REDIS_HOST: redis
+      QUEUE_CONNECTION: redis
+    depends_on:
+      api:
+        condition: service_started
+    volumes:
+      - ../../apps/api:/var/www/html
+    networks:
+      - control
+
+  reverb:
+    build:
+      context: ../../apps/api
+      dockerfile: Dockerfile
+    command:
+      - php
+      - artisan
+      - reverb:start
+      - --host=0.0.0.0
+      - --port=8080
+    env_file:
+      - ../env/.env
+    environment:
+      DB_HOST: postgres
+      REDIS_HOST: redis
+      REVERB_SERVER_HOST: 0.0.0.0
+      REVERB_SERVER_PORT: 8080
+    depends_on:
+      api:
+        condition: service_started
+    volumes:
+      - ../../apps/api:/var/www/html
+    ports:
+      - "8080:8080"
+    networks:
+      - control
+
+  admin-web:
+    build:
+      context: ../../apps/admin-web
+      dockerfile: Dockerfile
+    environment:
+      VITE_API_URL: http://localhost:8000
+      VITE_WS_URL: ws://localhost:8080
+    volumes:
+      - ../../apps/admin-web:/app
+      - admin_web_node_modules:/app/node_modules
+    ports:
+      - "5173:5173"
+    depends_on:
+      api:
+        condition: service_started
+    networks:
+      - control
+  mock-runtime:
+    build:
+      context: ../../services/mock-runtime
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    networks:
+      - control
+
+  worker-agent:
+    build:
+      context: ../../services/worker-agent
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      WORKER_AGENT_TOKEN: ${WORKER_AGENT_TOKEN:?WORKER_AGENT_TOKEN is required}
+      MOCK_RUNTIME_URL: http://mock-runtime:9000
+    depends_on:
+      - mock-runtime
+    networks:
+      - control
+
+volumes:
+  pgdata:
+  redisdata:
+  admin_web_node_modules:
+
+networks:
+  control:
+    driver: bridge
