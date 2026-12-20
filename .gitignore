@@ -1,0 +1,37 @@
+
+# Environment
+.env
+.env.*
+!.env.example
+deploy/env/.env
+deploy/env/.env.*
+
+# Node.js
+node_modules/
+dist/
+npm-debug.log*
+
+# Laravel
+apps/api/vendor/
+apps/api/storage/*.log
+apps/api/storage/framework/cache/
+apps/api/storage/framework/sessions/
+apps/api/storage/framework/views/
+apps/api/bootstrap/cache/
+
+# Builds
+services/*/bin/
+services/*/dist/
+
+# Unity
+game/unity-runtime/Build/
+game/unity-runtime/Library/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
