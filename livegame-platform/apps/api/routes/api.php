@@ -4,24 +4,31 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\SessionController;
 use App\Http\Controllers\Api\WorkerController;
+use App\Http\Controllers\Api\AuthController;
 
-Route::prefix('v1')
-    ->middleware('auth:sanctum')
-    ->group(function () {
-        Route::apiResource('sessions', SessionController::class);
+    Route::prefix('v1')->group(function () {
+        Route::post('/login', [AuthController::class, 'login']);
 
-        Route::post(
-            'sessions/{session}/start',
-            [SessionController::class, 'start']
-        );
+        Route::middleware('auth:sanctum')->group(function () {
+            Route::get('/me', [AuthController::class, 'me']);
+            Route::post('/logout', [AuthController::class, 'logout']);
 
-        Route::post(
-            'sessions/{session}/stop',
-            [SessionController::class, 'stop']
-        );
+            Route::apiResource('sessions', SessionController::class);
 
-        Route::get(
-            'workers',
-            [WorkerController::class, 'index']
-        );
+            Route::post(
+                'sessions/{session}/start',
+                [SessionController::class, 'start']
+            );
+
+            Route::post(
+                'sessions/{session}/stop',
+                [SessionController::class, 'stop']
+            );
+
+            Route::get(
+                'workers',
+                [WorkerController::class, 'index']
+            );
+
+        });
     });

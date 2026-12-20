@@ -7,7 +7,7 @@ services:
     environment:
       POSTGRES_DB: livegame
       POSTGRES_USER: livegame
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-livegame_dev}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:livegame_dev}
     volumes:
       - pgdata:/var/lib/postgresql/data
     ports:
