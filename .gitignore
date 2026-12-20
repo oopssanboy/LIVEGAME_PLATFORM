@@ -3,8 +3,8 @@
 .env
 .env.*
 !.env.example
-deploy/env/.env
-deploy/env/.env.*
+livegame-platform/deploy/env/.env
+livegame-platform/deploy/env/.env.*
 
 # Node.js
 node_modules/
@@ -12,12 +12,12 @@ dist/
 npm-debug.log*
 
 # Laravel
-apps/api/vendor/
-apps/api/storage/*.log
-apps/api/storage/framework/cache/
-apps/api/storage/framework/sessions/
-apps/api/storage/framework/views/
-apps/api/bootstrap/cache/
+livegame-platform/apps/api/vendor/
+livegame-platform/apps/api/storage/*.log
+livegame-platform/apps/api/storage/framework/cache/
+livegame-platform/apps/api/storage/framework/sessions/
+livegame-platform/apps/api/storage/framework/views/
+livegame-platform/apps/api/bootstrap/cache/
 
 # Builds
 services/*/bin/
