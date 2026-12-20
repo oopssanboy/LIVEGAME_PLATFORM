@@ -1,0 +1,13 @@
+# Core dependencies
+asyncio-mqtt==0.16.0  # Nếu cần MQTT sau này
+asyncpg==0.29.0       # PostgreSQL async driver
+redis==5.0.1          # Redis client (có async support)
+python-dotenv==1.0.0  # Load biến môi trường từ file .env
+
+# Testing
+pytest>=9.2.0
+pytest-asyncio>=1.5.0
+
+# Development
+black==23.11.0        # Code formatter
+flake8==6.1.0         # Linter
