@@ -36,12 +36,19 @@ class GameConfig:
     
     # Handicap
     handicap_k: int = 20
-    handicap_min: float = 0.7
-    handicap_max: float = 1.4
+    handicap_min: float = 0.3  # ← ĐỔI từ 0.7 xuống 0.5
+    handicap_max: float = 3.0  # ← ĐỔI từ 1.4 lên 2.0
+    handicap_power: float = 0.75
     
     # Comeback
-    comeback_threshold: int = 700
-    comeback_factor: float = 0.85
+    comeback_threshold: int = 600  # ← ĐỔI từ 700 xuống 600
+    comeback_factor: float = 0.75  # ← ĐỔI từ 0.85 xuống 0.75
+
+    # Underdog Boost (MỚI)
+    underdog_boost_threshold_high: int = 10
+    underdog_boost_threshold_medium: int = 5
+    underdog_boost_factor_high: float = 2.0
+    underdog_boost_factor_medium: float = 1.5
     
     # Skills
     skill_budget_per_side: int = 400

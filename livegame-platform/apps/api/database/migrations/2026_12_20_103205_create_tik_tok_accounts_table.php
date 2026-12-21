@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('tiktok_accounts', function (Blueprint $table) {
+        Schema::create('tik_tok_accounts', function (Blueprint $table) {
             $table->id();
             $table->string('account_name', 120);
             $table->string('unique_id', 120)->index();

@@ -328,18 +328,29 @@ class MatchSimulatorV2:
                 active_a, active_b,
                 self.config.handicap_k,
                 self.config.handicap_min,
-                self.handicap_max
+                self.handicap_max,
+                self.config.handicap_power
             )
             h_b = calculate_handicap(
                 active_b, active_a,
                 self.config.handicap_k,
                 self.config.handicap_min,
-                self.handicap_max
+                self.handicap_max,
+                self.config.handicap_power
+            )
+
+            from app.formulas import calculate_underdog_boost
+            boost_a, boost_b = calculate_underdog_boost(
+                active_a, active_b,
+                self.config.underdog_boost_threshold_high,
+                self.config.underdog_boost_threshold_medium,
+                self.config.underdog_boost_factor_high,
+                self.config.underdog_boost_factor_medium
             )
 
             # ---- Lực thực ----
-            force_a = raw_a * h_a * skills_a.buff_multiplier
-            force_b = raw_b * h_b * skills_b.buff_multiplier
+            force_a = raw_a * h_a * skills_a.buff_multiplier * boost_a
+            force_b = raw_b * h_b * skills_b.buff_multiplier * boost_b
 
             # Khiên: giảm lực đối phương
             if skills_b.shield_on_opponent > 0:
