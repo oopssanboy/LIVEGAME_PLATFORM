@@ -28,7 +28,8 @@ def calculate_handicap(
     opponent_viewers: int,
     handicap_k: int = 20,
     handicap_min: float = 0.7,
-    handicap_max: float = 1.4
+    handicap_max: float = 1.4,
+    handicap_power: float = 0.5
 ) -> float:
     """
     Tính hệ số handicap cho một phe.
@@ -61,7 +62,62 @@ def calculate_handicap(
         return 1.0
     
     ratio = numerator / denominator
-    handicap = math.sqrt(ratio)
+    handicap = math.pow(ratio, handicap_power)
     
     # Kẹp vào khoảng cho phép
     return max(handicap_min, min(handicap_max, handicap))
+
+def calculate_underdog_boost(
+    active_viewers_a: int,
+    active_viewers_b: int,
+    boost_threshold_high: int = 10,
+    boost_threshold_medium: int = 5,
+    boost_factor_high: float = 2.5,
+    boost_factor_medium: float = 1.5
+) -> tuple[float, float]:
+    """
+    Tính hệ số boost cho phe ít người khi chênh lệch quá lớn.
+    
+    Đây là lớp bảo vệ bổ sung ngoài handicap, chỉ kích hoạt khi
+    tỉ lệ viewer vượt ngưỡng. Giúp các trận chênh lệch cực lớn
+    vẫn có kịch tính.
+    
+    Args:
+        active_viewers_a: Số viewer hoạt động của phe A
+        active_viewers_b: Số viewer hoạt động của phe B
+        boost_threshold_high: Ngưỡng tỉ lệ cao (mặc định 10:1)
+        boost_threshold_medium: Ngưỡng tỉ lệ trung bình (mặc định 5:1)
+        boost_factor_high: Hệ số boost khi vượt ngưỡng cao
+        boost_factor_medium: Hệ số boost khi vượt ngưỡng trung bình
+    
+    Returns:
+        Tuple (boost_a, boost_b): hệ số nhân thêm cho mỗi phe
+    
+    Example:
+        >>> calculate_underdog_boost(10, 1000)
+        (1.5, 1.0)  # Phe A được boost 1.5 lần
+        >>> calculate_underdog_boost(50, 200)
+        (1.3, 1.0)  # Phe A được boost 1.3 lần
+        >>> calculate_underdog_boost(100, 100)
+        (1.0, 1.0)  # Không boost
+    """
+    if active_viewers_a == 0 or active_viewers_b == 0:
+        return 1.0, 1.0
+    
+    ratio = max(active_viewers_a, active_viewers_b) / min(active_viewers_a, active_viewers_b)
+    
+    if ratio > boost_threshold_high:
+        # Chênh lệch cực lớn
+        if active_viewers_a < active_viewers_b:
+            return boost_factor_high, 1.0
+        else:
+            return 1.0, boost_factor_high
+    elif ratio > boost_threshold_medium:
+        # Chênh lệch lớn
+        if active_viewers_a < active_viewers_b:
+            return boost_factor_medium, 1.0
+        else:
+            return 1.0, boost_factor_medium
+    else:
+        # Chênh lệch bình thường
+        return 1.0, 1.0

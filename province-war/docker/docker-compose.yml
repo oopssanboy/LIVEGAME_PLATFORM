@@ -7,14 +7,14 @@ services:
       POSTGRES_PASSWORD: pw_secret_2026
       POSTGRES_DB: province_war_db
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql
     networks:
       - pw_network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U province_war"]
+      test: ["CMD-SHELL", "pg_isready -U province_war -d province_war_db"]
       interval: 10s
       timeout: 5s
       retries: 5

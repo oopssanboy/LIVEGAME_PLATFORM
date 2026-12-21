@@ -34,3 +34,4 @@ class EndReason(Enum):
     TIMEOUT = auto()      # Hết giờ
     OVERTIME_TIMEOUT = auto()  # Hết hiệp phụ
     ADMIN_CANCEL = auto() # Admin hủy
+    CANCELLED = auto()    # Hủy do phục hồi thất bại / lỗi (không tính thắng thua)

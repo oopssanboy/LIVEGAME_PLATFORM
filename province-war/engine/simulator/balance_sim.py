@@ -20,7 +20,10 @@ from typing import List, Dict, Optional
 from app.core.match import Match
 from app.core.side import Side
 from app.core.enums import Side as SideEnum, MatchPhase, EndReason
-from app.formulas import calculate_handicap, calculate_delta_p
+from app.formulas import (
+    calculate_handicap, calculate_delta_p, calculate_underdog_boost,
+    apply_comeback, apply_golden_hour, apply_overtime_multiplier,
+)
 from app.config.game_config import GameConfig
 
 
@@ -74,26 +77,15 @@ class ParticipationModel:
         active = sum(1 for _ in range(total_viewers) if random.random() < rate)
         return max(1, active) if total_viewers > 0 else 0
 
-    def tick_force(self, active_viewers: int, is_golden_hour: bool,
-                   golden_hour_factor: float) -> float:
-        """
-        Lực thô mỗi tick từ active viewers.
-        Không phải active viewer nào cũng hành động trong một tick cụ thể.
-        """
+    def tick_force(self, active_viewers: int) -> float:
+        """Lực thô mỗi tick từ active viewers (chưa gồm hệ số)."""
         if active_viewers <= 0:
             return 0.0
-
-        # Khoảng 40% active viewers hành động trong một tick cụ thể
         acting_probability = 0.40
         total_force = 0.0
         for _ in range(active_viewers):
             if random.random() < acting_probability:
-                # Mỗi người hành động tạo 1-3 đơn vị tim
                 total_force += random.uniform(1.0, 3.0)
-
-        if is_golden_hour:
-            total_force *= golden_hour_factor
-
         return total_force
 
 
@@ -216,7 +208,8 @@ class MatchSimulatorV2:
             state.buff_remaining = 8
 
         elif tier == 3:  # Khiên: đối phương ×0.7 trong 6 giây
-            opponent_state.shield_on_opponent = 6
+            # Cờ lưu trên phe cast (đồng nhất với engine)
+            state.shield_on_opponent = 6
 
         elif tier == 4:  # Bão tố: đẩy dây +120 tức thì
             push = 120.0
@@ -280,10 +273,16 @@ class MatchSimulatorV2:
             is_golden = match.time_left <= self.config.golden_hour_seconds
 
             # ---- Lực thô từ tim ----
-            raw_a = self.participation.tick_force(
-                active_a, is_golden, self.config.golden_hour_factor)
-            raw_b = self.participation.tick_force(
-                active_b, is_golden, self.config.golden_hour_factor)
+            raw_a = self.participation.tick_force(active_a)
+            raw_b = self.participation.tick_force(active_b)
+
+            if match.phase == MatchPhase.FIGHTING:
+                raw_a = apply_golden_hour(
+                    raw_a, match.time_left,
+                    self.config.golden_hour_seconds, self.config.golden_hour_factor)
+                raw_b = apply_golden_hour(
+                    raw_b, match.time_left,
+                    self.config.golden_hour_seconds, self.config.golden_hour_factor)
 
             # ---- Cổ vũ (bình luận tên tỉnh): mô phỏng đơn giản ----
             cheer_a = random.randint(0, max(1, active_a // 20)) * self.config.cheer_points
@@ -328,36 +327,46 @@ class MatchSimulatorV2:
                 active_a, active_b,
                 self.config.handicap_k,
                 self.config.handicap_min,
-                self.handicap_max
+                self.handicap_max,
+                self.config.handicap_power
             )
             h_b = calculate_handicap(
                 active_b, active_a,
                 self.config.handicap_k,
                 self.config.handicap_min,
-                self.handicap_max
+                self.handicap_max,
+                self.config.handicap_power
             )
 
-            # ---- Lực thực ----
-            force_a = raw_a * h_a * skills_a.buff_multiplier
-            force_b = raw_b * h_b * skills_b.buff_multiplier
+            boost_a, boost_b = calculate_underdog_boost(
+                active_a, active_b,
+                self.config.underdog_boost_threshold_high,
+                self.config.underdog_boost_threshold_medium,
+                self.config.underdog_boost_factor_high,
+                self.config.underdog_boost_factor_medium
+            )
 
-            # Khiên: giảm lực đối phương
-            if skills_b.shield_on_opponent > 0:
-                force_a *= 0.7
+            # ---- Lực thực = thô × handicap × buff kỹ năng × underdog boost ----
+            force_a = raw_a * h_a * skills_a.buff_multiplier * boost_a
+            force_b = raw_b * h_b * skills_b.buff_multiplier * boost_b
+
+            # ---- Khiên: giảm lực đối phương ×0.7 ----
             if skills_a.shield_on_opponent > 0:
                 force_b *= 0.7
+            if skills_b.shield_on_opponent > 0:
+                force_a *= 0.7
 
-            # ---- Comeback ----
-            if abs(match.rope.position) > self.config.comeback_threshold:
-                if match.rope.position > 0:
-                    force_a *= self.config.comeback_factor
-                else:
-                    force_b *= self.config.comeback_factor
+            # ---- Comeback (một lần duy nhất, đúng đặc tả 5.2) ----
+            force_a, force_b = apply_comeback(
+                force_a, force_b, match.rope.position,
+                self.config.comeback_threshold, self.config.comeback_factor)
 
-            # ---- Overtime multiplier ----
-            if match.phase == MatchPhase.OVERTIME:
-                force_a *= 1.25
-                force_b *= 1.25
+            # ---- Overtime multiplier (một lần duy nhất) ----
+            is_overtime = match.phase == MatchPhase.OVERTIME
+            force_a = apply_overtime_multiplier(force_a, is_overtime,
+                                                self.config.overtime_multiplier)
+            force_b = apply_overtime_multiplier(force_b, is_overtime,
+                                                self.config.overtime_multiplier)
 
             # ---- Delta P ----
             delta = calculate_delta_p(force_a, force_b,
