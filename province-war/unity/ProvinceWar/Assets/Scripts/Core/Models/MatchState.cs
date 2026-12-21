@@ -26,8 +26,18 @@ namespace ProvinceWar.Core.Models
             RopePosition = tick.rope;
             Version = tick.version;
 
-            SideA.UpdateFromData(tick.sides.A);
-            SideB.UpdateFromData(tick.sides.B);
+            // Null guard: sides có thể null nếu event bị lỗi
+            if (tick.sides != null)
+            {
+                SideA.UpdateFromData(tick.sides.A);
+                SideB.UpdateFromData(tick.sides.B);
+            }
+        }
+
+        public void UpdateFromPhaseChanged(PhaseChangedEvent phaseEvent)
+        {
+            Phase = ParsePhase(phaseEvent.phase);
+            TimeLeft = phaseEvent.duration;
         }
 
         public void UpdateFromStarted(MatchStartedEvent started)
@@ -55,6 +65,9 @@ namespace ProvinceWar.Core.Models
                 "FIGHTING" => MatchPhase.Fighting,
                 "OVERTIME" => MatchPhase.Overtime,
                 "RESULT" => MatchPhase.Result,
+                "INTERMISSION" => MatchPhase.Intermission,
+                "PAUSED" => MatchPhase.Paused,
+                "CANCELLED" => MatchPhase.Cancelled,
                 _ => MatchPhase.Lobby
             };
         }
@@ -86,6 +99,9 @@ namespace ProvinceWar.Core.Models
         Countdown,
         Fighting,
         Overtime,
-        Result
+        Result,
+        Intermission,
+        Paused,
+        Cancelled
     }
 }

@@ -48,9 +48,8 @@ async def verify_match(match_id: str):
         
         # 2. Kiểm tra war_match_sides
         sides = await conn.fetch("""
-            SELECT 
-                side, region_id, 
-                active_viewers_peak, raw_force_total
+            SELECT side, region_id, active_viewers_peak,
+                raw_force_total, skill_displacement
             FROM war_match_sides
             WHERE match_id = $1
             ORDER BY side
@@ -64,11 +63,11 @@ async def verify_match(match_id: str):
             print(f"  Region ID:          {side['region_id']}")
             print(f"  Active viewers:     {side['active_viewers_peak']}")
             print(f"  Raw force total:    {side['raw_force_total']}")
+            print(f"  Skill displacement: {side['skill_displacement']}")
         
         # 3. Kiểm tra war_contributions
         contributions = await conn.fetch("""
-            SELECT 
-                viewer_id, side, likes, cheers, points
+            SELECT viewer_id, side, likes, cheers, gifts, gift_coins, points
             FROM war_contributions
             WHERE match_id = $1
             ORDER BY points DESC
@@ -82,7 +81,8 @@ async def verify_match(match_id: str):
             for i, contrib in enumerate(contributions, 1):
                 print(f"{i:2d}. Phe {contrib['side']} - Viewer {contrib['viewer_id']}: "
                       f"{contrib['points']} điểm "
-                      f"({contrib['likes']} likes, {contrib['cheers']} cheers)")
+                      f"({contrib['likes']} likes, {contrib['cheers']} cheers)"
+                      f"({contrib['gifts']} quà, {contrib['gift_coins']} xu)")
         else:
             print("Không có đóng góp nào")
         

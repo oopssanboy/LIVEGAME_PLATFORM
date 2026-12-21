@@ -6,23 +6,27 @@ namespace ProvinceWar.Core
 {
     /// <summary>
     /// Singleton quản lý trạng thái trận đấu.
-    /// Nhận events từ GatewayClient và cập nhật MatchState.
-    /// Bắn events cho UI/Gameplay components.
+    /// Nhận RAW JSON từ GatewayClient, parse theo event type.
+    /// 
+    /// FIX Phase 0: parse từ raw JSON thay vì re-serialize GatewayEvent
+    /// (cách cũ mất toàn bộ nested fields như sides, rope).
     /// </summary>
     public class MatchStateManager : MonoBehaviour
     {
         public static MatchStateManager Instance { get; private set; }
 
-        [Header("Dependencies")]
         [SerializeField] private GatewayClient gatewayClient;
 
         public MatchState CurrentState { get; private set; } = new MatchState();
 
-        // Events
         public event Action<MatchState> OnStateChanged;
         public event Action<TickEvent> OnTickReceived;
         public event Action<MatchStartedEvent> OnMatchStarted;
         public event Action<MatchEndedEvent> OnMatchEnded;
+        public event Action<PhaseChangedEvent> OnPhaseChanged;
+        public event Action<SkillActivatedEvent> OnSkillActivated;
+        public event Action<NoticeEvent> OnNotice;
+        public event Action<LobbyOpenedEvent> OnLobbyOpened;
 
         private void Awake()
         {
@@ -31,7 +35,6 @@ namespace ProvinceWar.Core
                 Destroy(gameObject);
                 return;
             }
-
             Instance = this;
             DontDestroyOnLoad(gameObject);
         }
@@ -39,53 +42,76 @@ namespace ProvinceWar.Core
         private void OnEnable()
         {
             if (gatewayClient != null)
-            {
-                gatewayClient.OnEventReceived += HandleEvent;
-            }
+                gatewayClient.OnRawEventReceived += HandleRawEvent;
         }
 
         private void OnDisable()
         {
             if (gatewayClient != null)
-            {
-                gatewayClient.OnEventReceived -= HandleEvent;
-            }
+                gatewayClient.OnRawEventReceived -= HandleRawEvent;
         }
 
-        private void HandleEvent(GatewayEvent baseEvent)
+        /// <summary>
+        /// Nhận raw JSON, parse type trước, rồi parse đúng class.
+        /// </summary>
+        private void HandleRawEvent(string rawJson)
         {
-            switch (baseEvent.type)
+            try
             {
-                case "gateway.welcome":
-                    HandleWelcome(JsonUtility.FromJson<WelcomeEvent>(baseEvent.ToString()));
-                    break;
+                var baseEvent = JsonUtility.FromJson<GatewayEvent>(rawJson);
+                if (baseEvent == null || string.IsNullOrEmpty(baseEvent.type))
+                    return;
 
-                case "war.match.started":
-                    var startedEvent = ParseEvent<MatchStartedEvent>(baseEvent);
-                    HandleMatchStarted(startedEvent);
-                    break;
+                switch (baseEvent.type)
+                {
+                    case "gateway.welcome":
+                        HandleWelcome(JsonUtility.FromJson<WelcomeEvent>(rawJson));
+                        break;
 
-                case "war.tick":
-                    var tickEvent = ParseEvent<TickEvent>(baseEvent);
-                    HandleTick(tickEvent);
-                    break;
+                    case "war.match.started":
+                        HandleMatchStarted(JsonUtility.FromJson<MatchStartedEvent>(rawJson));
+                        break;
 
-                case "war.match.ended":
-                    var endedEvent = ParseEvent<MatchEndedEvent>(baseEvent);
-                    HandleMatchEnded(endedEvent);
-                    break;
+                    case "war.tick":
+                        HandleTick(JsonUtility.FromJson<TickEvent>(rawJson));
+                        break;
 
-                default:
-                    Debug.Log($"[MatchStateManager] Unknown event type: {baseEvent.type}");
-                    break;
+                    case "war.match.ended":
+                        HandleMatchEnded(JsonUtility.FromJson<MatchEndedEvent>(rawJson));
+                        break;
+
+                    case "war.phase.changed":
+                        HandlePhaseChanged(JsonUtility.FromJson<PhaseChangedEvent>(rawJson));
+                        break;
+
+                    case "war.skill.activated":
+                        HandleSkillActivated(JsonUtility.FromJson<SkillActivatedEvent>(rawJson));
+                        break;
+
+                    case "war.notice":
+                        HandleNotice(JsonUtility.FromJson<NoticeEvent>(rawJson));
+                        break;
+
+                    case "war.lobby.opened":
+                        HandleLobbyOpened(JsonUtility.FromJson<LobbyOpenedEvent>(rawJson));
+                        break;
+
+                    case "war.viewer.joined":
+                    case "war.champion.changed":
+                    case "war.command.ack":
+                        // Chưa cần hiển thị trực tiếp trên Unity
+                        break;
+
+                    default:
+                        Debug.Log($"[MatchStateManager] Unknown event: {baseEvent.type}");
+                        break;
+                }
             }
-        }
-
-        private T ParseEvent<T>(GatewayEvent baseEvent) where T : GatewayEvent
-        {
-            // Re-serialize và parse lại để có đầy đủ fields
-            var json = JsonUtility.ToJson(baseEvent);
-            return JsonUtility.FromJson<T>(json);
+            catch (Exception e)
+            {
+                Debug.LogError($"[MatchStateManager] Parse error: {e.Message}\n" +
+                               $"JSON: {rawJson}");
+            }
         }
 
         private void HandleWelcome(WelcomeEvent welcome)
@@ -98,11 +124,13 @@ namespace ProvinceWar.Core
             CurrentState.UpdateFromStarted(started);
             OnMatchStarted?.Invoke(started);
             OnStateChanged?.Invoke(CurrentState);
-            Debug.Log($"[MatchStateManager] Match started: {started.side_a.name} vs {started.side_b.name}");
         }
 
         private void HandleTick(TickEvent tick)
         {
+            // Bỏ qua snapshot/tick cũ (đặc tả 9.2: version tăng dần)
+            if (tick.version < CurrentState.Version)
+                return;
             CurrentState.UpdateFromTick(tick);
             OnTickReceived?.Invoke(tick);
             OnStateChanged?.Invoke(CurrentState);
@@ -113,21 +141,39 @@ namespace ProvinceWar.Core
             CurrentState.UpdateFromEnded(ended);
             OnMatchEnded?.Invoke(ended);
             OnStateChanged?.Invoke(CurrentState);
-            Debug.Log($"[MatchStateManager] Match ended: {ended.winner_name} wins ({ended.end_reason})");
         }
 
-        /// <summary>
-        /// Set session ID từ bên ngoài (ví dụ: từ menu).
-        /// </summary>
+        private void HandlePhaseChanged(PhaseChangedEvent phaseEvent)
+        {
+            CurrentState.UpdateFromPhaseChanged(phaseEvent);
+            OnPhaseChanged?.Invoke(phaseEvent);
+            OnStateChanged?.Invoke(CurrentState);
+        }
+
+        private void HandleSkillActivated(SkillActivatedEvent skill)
+        {
+            Debug.Log($"[MatchStateManager] Skill tier {skill.tier} ({skill.display_name}) " +
+                      $"side={skill.side} applied={skill.applied}");
+            OnSkillActivated?.Invoke(skill);
+        }
+
+        private void HandleNotice(NoticeEvent notice)
+        {
+            OnNotice?.Invoke(notice);
+        }
+
+        private void HandleLobbyOpened(LobbyOpenedEvent lobby)
+        {
+            CurrentState.Phase = MatchPhase.Lobby;
+            CurrentState.TimeLeft = lobby.duration;
+            OnLobbyOpened?.Invoke(lobby);
+            OnStateChanged?.Invoke(CurrentState);
+        }
+
         public void SetSessionId(string sessionId)
         {
             if (gatewayClient != null)
-            {
-                // Dùng reflection để set private field
-                var field = typeof(GatewayClient).GetField("sessionId", 
-                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-                field?.SetValue(gatewayClient, sessionId);
-            }
+                gatewayClient.SetSessionId(sessionId);
         }
     }
 }

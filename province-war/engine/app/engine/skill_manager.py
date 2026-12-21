@@ -163,9 +163,7 @@ class SkillManager:
             }
         """
         state = self.states[side]
-        opponent = SideEnum.B if side == SideEnum.A else SideEnum.A
-        opponent_state = self.states[opponent]
-        
+                
         skill_name, display_name = self.get_tier_info(tier)
         is_last_seconds = match_time_left <= self.config.last_seconds_skill_damp
         
@@ -188,13 +186,20 @@ class SkillManager:
             
         elif tier == 2:
             # Tăng lực: ×1.3 trong 8 giây
-            # Không cộng dồn, chỉ lấy max
-            state.buff_multiplier = max(state.buff_multiplier, 1.3)
-            state.buff_remaining = 8
-            
+            # Không cộng dồn: kích hoạt lại chỉ làm mới thời gian.
+            # Không được hạ thấp buff mạnh hơn đang có (Linh vật ×1.5).
+            if state.buff_multiplier > 1.3 and state.buff_remaining > 0:
+                # Đang có buff mạnh hơn (Linh vật ×1.5) — không hạ xuống/hết sớm
+                pass
+            else:
+                state.buff_multiplier = max(state.buff_multiplier, 1.3)
+                state.buff_remaining = 8
+
         elif tier == 3:
-            # Khiên: đối phương ×0.7 trong 6 giây
-            opponent_state.shield_on_opponent = 6
+            # Khiên: đối phương ×0.7 trong 6 giây.
+            # Cờ shield_on_opponent đặt trên state của phe cast; với mỗi phe,
+            # get_force_multiplier kiểm tra cờ của ĐỐI PHƯƠNG để giảm lực.
+            state.shield_on_opponent = 6
             
         elif tier == 4:
             # Bão tố: đẩy dây +120 tức thì
@@ -246,7 +251,7 @@ class SkillManager:
         state = self.states[side]
         multiplier = state.buff_multiplier
         
-        # Kiểm tra shield từ đối phương
+        # Kiểm tra Khiên từ đối phương (cờ lưu trên state phe cast)
         opponent = SideEnum.B if side == SideEnum.A else SideEnum.A
         if self.states[opponent].shield_on_opponent > 0:
             multiplier *= 0.7

@@ -17,6 +17,7 @@ Cách hoạt động:
 import asyncio
 import json
 import logging
+import os
 from typing import Dict, Set, Optional, Any
 from dataclasses import dataclass, field
 from enum import Enum
@@ -54,10 +55,14 @@ class GameGateway:
     - Authentication (đơn giản cho MVP, JWT cho production)
     """
     
-    def __init__(self, redis_url: str, host: str = "0.0.0.0", port: int = 8765):
+    def __init__(self, redis_url: str, host: str = "0.0.0.0", port: int = 8765,
+                 auth_token: Optional[str] = None):
         self.redis_url = redis_url
         self.host = host
         self.port = port
+        # Token dùng chung cho client (lấy từ env nếu không truyền).
+        # Nếu None/rong -> chế độ dev, chấp nhận tất cả (ghi cảnh báo).
+        self.auth_token = auth_token or os.getenv("GW_AUTH_TOKEN") or None
         
         # Redis connection
         self.redis: Optional[aioredis.Redis] = None
@@ -182,7 +187,14 @@ class GameGateway:
                 await websocket.close(4001, f"Invalid role: {role_str}")
                 return
             
-            # Authentication (MVP: accept all)
+            # Authentication: nếu cấu hình token thì bắt buộc phải khớp
+            if self.auth_token and token != self.auth_token:
+                logger.warning(f"Từ chối kết nối role={role_str}: token không hợp lệ")
+                await websocket.close(4003, "Unauthorized")
+                return
+            if not self.auth_token:
+                logger.warning("GW_AUTH_TOKEN chưa cấu hình - chạy chế độ dev (accept all)")
+
             client_id = f"{role.value}_{id(websocket)}"
             
             # Tạo client info
@@ -326,26 +338,30 @@ async def main():
     """Entry point cho Game Gateway."""
     import os
     from dotenv import load_dotenv
-    
     load_dotenv()
-    
-    # Cấu hình logging
+
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
     )
-    
+
     redis_url = os.getenv("REDIS_URL", "redis://127.0.0.1:6379/0")
     host = os.getenv("GATEWAY_HOST", "0.0.0.0")
     port = int(os.getenv("GATEWAY_PORT", "8765"))
-    
+
     gateway = GameGateway(redis_url, host, port)
-    
     try:
         await gateway.start()
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, asyncio.CancelledError):
+        logger.info("Nhận tín hiệu dừng, đang tắt gateway...")
+    finally:
         await gateway.stop()
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        # asyncio.run luôn re-raise KeyboardInterrupt sau khi hủy task;
+        # chặn ở lớp ngoài cùng để kết thúc sạch, đóng đúng close frame.
+        print("\n🛑 Gateway đã tắt an toàn.")

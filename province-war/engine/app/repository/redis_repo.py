@@ -42,7 +42,7 @@ class RedisRepository:
     
     async def close(self) -> None:
         """Đóng kết nối."""
-        await self.redis.close()
+        await self.redis.aclose()
     
     # ============================================================
     # EVENT STREAM (pw:{sid}:events)

@@ -77,8 +77,8 @@ class TestSkillEffects:
             gift_event_id="g1", coins=100, match_time_left=100
         )
         # Khiên áp lên đối phương (B), không phải phe A
-        assert skill_manager.states[SideEnum.B].shield_on_opponent == 6
-        assert skill_manager.states[SideEnum.A].shield_on_opponent == 0
+        assert skill_manager.states[SideEnum.A].shield_on_opponent == 6
+        assert skill_manager.states[SideEnum.B].shield_on_opponent == 0
         assert result['skill_name'] == 'shield'
     
     def test_tier4_storm_displacement(self, skill_manager):

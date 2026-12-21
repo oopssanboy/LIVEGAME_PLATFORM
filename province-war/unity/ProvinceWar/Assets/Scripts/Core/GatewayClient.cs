@@ -1,16 +1,18 @@
-using System;
+﻿using System;
 using System.Text;
-using System.Threading;
 using System.Threading.Tasks;
 using NativeWebSocket;
 using UnityEngine;
-using ProvinceWar.Core.Models;
 
 namespace ProvinceWar.Core
 {
     /// <summary>
     /// WebSocket client kết nối đến Game Gateway.
-    /// Nhận events và dispatch đến MatchStateManager.
+    /// Nhận events và dispatch RAW JSON string đến MatchStateManager.
+    /// 
+    /// FIX Phase 0: emit raw JSON thay vì GatewayEvent đã parse,
+    /// vì JsonUtility.FromJson<GatewayEvent>(json) mất toàn bộ nested fields.
+    /// Thêm auto-reconnect khi mất kết nối.
     /// </summary>
     public class GatewayClient : MonoBehaviour
     {
@@ -18,32 +20,35 @@ namespace ProvinceWar.Core
         [SerializeField] private string gatewayUrl = "ws://localhost:8765";
         [SerializeField] private string sessionId = "";
         [SerializeField] private ClientRole role = ClientRole.Unity;
+        [SerializeField] private string authToken = "";
+
+        [Header("Reconnect Settings")]
+        [SerializeField] private float reconnectDelay = 3f;
+        [SerializeField] private int maxReconnectAttempts = 10;
 
         private WebSocket websocket;
         private bool isConnecting = false;
         private bool isConnected = false;
+        private int reconnectAttempts = 0;
+        private bool shouldReconnect = true;
 
         public event Action OnConnected;
         public event Action<string> OnDisconnected;
-        public event Action<GatewayEvent> OnEventReceived;
+        public event Action<string> OnRawEventReceived; // ← RAW JSON string
 
         public bool IsConnected => isConnected;
 
         private async void Start()
         {
-            // Đợi 1 giây để Unity khởi tạo xong
             await Task.Delay(1000);
             await Connect();
         }
 
+        public void SetSessionId(string id) => sessionId = id;
+
         public async Task Connect()
         {
-            if (isConnecting || isConnected)
-            {
-                Debug.LogWarning("[GatewayClient] Already connecting or connected");
-                return;
-            }
-
+            if (isConnecting || isConnected) return;
             if (string.IsNullOrEmpty(sessionId))
             {
                 Debug.LogError("[GatewayClient] Session ID is not set!");
@@ -51,8 +56,9 @@ namespace ProvinceWar.Core
             }
 
             isConnecting = true;
-
             string url = $"{gatewayUrl}/ws?session_id={sessionId}&role={role.ToString().ToLower()}";
+            if (!string.IsNullOrEmpty(authToken))
+                url += $"&token={authToken}";
             Debug.Log($"[GatewayClient] Connecting to {url}");
 
             websocket = new WebSocket(url);
@@ -62,6 +68,7 @@ namespace ProvinceWar.Core
                 Debug.Log("[GatewayClient] Connection open!");
                 isConnecting = false;
                 isConnected = true;
+                reconnectAttempts = 0;
                 OnConnected?.Invoke();
             };
 
@@ -77,12 +84,14 @@ namespace ProvinceWar.Core
                 isConnecting = false;
                 isConnected = false;
                 OnDisconnected?.Invoke(e.ToString());
+                TryReconnect();
             };
 
             websocket.OnMessage += (bytes) =>
             {
                 var message = Encoding.UTF8.GetString(bytes);
-                HandleMessage(message);
+                // Dispatch RAW JSON — MatchStateManager sẽ parse theo type
+                OnRawEventReceived?.Invoke(message);
             };
 
             try
@@ -93,52 +102,45 @@ namespace ProvinceWar.Core
             {
                 Debug.LogError($"[GatewayClient] Connection failed: {e.Message}");
                 isConnecting = false;
+                TryReconnect();
             }
         }
 
-        private void HandleMessage(string json)
+        private async void TryReconnect()
         {
-            try
+            if (!shouldReconnect) return;
+            if (reconnectAttempts >= maxReconnectAttempts)
             {
-                // Parse base event để lấy type
-                var baseEvent = JsonUtility.FromJson<GatewayEvent>(json);
-                
-                if (baseEvent == null || string.IsNullOrEmpty(baseEvent.type))
-                {
-                    Debug.LogWarning($"[GatewayClient] Invalid event: {json}");
-                    return;
-                }
-
-                // Dispatch event
-                OnEventReceived?.Invoke(baseEvent);
-
-                // Log để debug
-                Debug.Log($"[GatewayClient] Received: {baseEvent.type}");
+                Debug.LogError("[GatewayClient] Max reconnect attempts reached.");
+                return;
             }
-            catch (Exception e)
-            {
-                Debug.LogError($"[GatewayClient] Parse error: {e.Message}\nJSON: {json}");
-            }
+
+            reconnectAttempts++;
+            Debug.Log($"[GatewayClient] Reconnecting in {reconnectDelay}s " +
+                      $"(attempt {reconnectAttempts}/{maxReconnectAttempts})");
+            await Task.Delay((int)(reconnectDelay * 1000));
+            await Connect();
         }
 
         void Update()
         {
-            // NativeWebSocket requires this to dispatch messages on main thread
-            #if !UNITY_WEBGL || UNITY_EDITOR
+#if !UNITY_WEBGL || UNITY_EDITOR
             if (websocket != null && websocket.State == WebSocketState.Open)
             {
                 websocket.DispatchMessageQueue();
             }
-            #endif
+#endif
         }
 
         private async void OnApplicationQuit()
         {
+            shouldReconnect = false;
             await Disconnect();
         }
 
         public async Task Disconnect()
         {
+            shouldReconnect = false;
             if (websocket != null && websocket.State == WebSocketState.Open)
             {
                 await websocket.Close();

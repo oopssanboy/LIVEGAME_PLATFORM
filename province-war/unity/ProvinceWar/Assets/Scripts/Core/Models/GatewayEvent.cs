@@ -95,4 +95,55 @@ namespace ProvinceWar.Core.Models
         public float value;
         public int duration;
     }
+
+    /// <summary>
+    /// Event thay đổi phase (LOBBY, COUNTDOWN, OVERTIME...).
+    /// </summary>
+    [Serializable]
+    public class PhaseChangedEvent : GatewayEvent
+    {
+        public string phase;
+        public int duration;
+    }
+
+    /// <summary>
+    /// Event kỹ năng quà tặng được kích hoạt (war.skill.activated).
+    /// </summary>
+    [Serializable]
+    public class SkillActivatedEvent : GatewayEvent
+    {
+        public string side;
+        public int tier;
+        public string skill;
+        public string display_name;
+        public string viewer_id;
+        public string viewer_name;
+        public float displacement;
+        public bool applied;
+        public int coins;
+    }
+
+    /// <summary>
+    /// Event thông báo (war.notice): help, status, leaderboard, que, theo...
+    /// </summary>
+    [Serializable]
+    public class NoticeEvent : GatewayEvent
+    {
+        public string viewer_id;
+        public string kind;
+        public string text;
+    }
+
+    /// <summary>
+    /// Event lobby mở (war.lobby.opened).
+    /// </summary>
+    [Serializable]
+    public class LobbyOpenedEvent : GatewayEvent
+    {
+        public string phase;
+        public int duration;
+        public string mode;
+        public string help;
+    }
 }
+

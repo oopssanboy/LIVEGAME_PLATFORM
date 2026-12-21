@@ -109,7 +109,7 @@ async def publish_events(session_id: str):
     except KeyboardInterrupt:
         print(f"\n🛑 Đã dừng. Tổng cộng {event_count} sự kiện được bơm.")
     finally:
-        await r.close()
+        await r.aclose()
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
