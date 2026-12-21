@@ -25,48 +25,15 @@ class AuthController extends Controller
         ], 422);
     }
 
-    // TEMPORARY DATABASE DIAGNOSTIC
-    // Phải chạy trước Auth::attempt()
-    $dbDiagnostic = 'unknown';
+    $user = \App\Models\User::where('email', $request->input('email'))->first();
 
-    try {
-        \Illuminate\Support\Facades\DB::purge('pgsql');
-
-        \Illuminate\Support\Facades\DB::connection('pgsql')
-            ->table('users')
-            ->where('email', $validator->validated()['email'])
-            ->exists();
-
-        $dbDiagnostic = 'HTTP_QUERY_OK';
-    } catch (\Throwable $e) {
-        $dbDiagnostic = 'HTTP_QUERY_FAILED: '
-            . get_class($e)
-            . ' code=' . $e->getCode();
+    if ($user && !$user->is_active) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Tài khoản đã bị khóa.',
+        ], 403);
     }
 
-    \Illuminate\Support\Facades\Log::debug(
-        'AUTH_HTTP_DB_DIAGNOSTIC',
-        [
-            'pid' => getmypid(),
-            'connection' => config('database.default'),
-            'host' => config('database.connections.pgsql.host'),
-            'username' => config('database.connections.pgsql.username'),
-            'password_length' => strlen(
-                (string) config('database.connections.pgsql.password')
-            ),
-            'password_fingerprint' => substr(
-                hash(
-                    'sha256',
-                    (string) config('database.connections.pgsql.password')
-                ),
-                0,
-                16
-            ),
-            'query_test' => $dbDiagnostic,
-        ]
-    );
-
-    // AUTHENTICATION
     if (!Auth::guard('web')->attempt(
         $validator->validated(),
         $request->boolean('remember')

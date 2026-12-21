@@ -16,6 +16,7 @@ use App\Jobs\StopSessionJob;
 
 class SessionController extends Controller
 {
+    private const RELATIONS = ['tiktokAccount', 'gameVersion.game', 'gpuWorker', 'events'];
     public function __construct(
         private readonly SessionStateMachine $stateMachine
     ) {
@@ -28,7 +29,7 @@ class SessionController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = LiveSession::query()
-            ->with(['tiktokAccount', 'gameVersion', 'gpuWorker']);
+            ->with(self::RELATIONS);
 
         if ($request->filled('state')) {
             $query->where('state', $request->input('state'));
@@ -65,7 +66,7 @@ class SessionController extends Controller
             'tiktok_account_id' => [
                 'required',
                 'integer',
-                'exists:tiktok_accounts,id',
+                'exists:tik_tok_accounts,id',
             ],
             'game_version_id' => [
                 'required',
@@ -100,11 +101,7 @@ class SessionController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Tạo livestream session thành công.',
-            'data' => $session->load([
-                'tiktokAccount',
-                'gameVersion',
-                'gpuWorker',
-            ]),
+            'data' => $session->load(self::RELATIONS),
         ], 201);
     }
 
@@ -117,11 +114,7 @@ class SessionController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Lấy thông tin livestream session thành công.',
-            'data' => $session->load([
-                'tiktokAccount',
-                'gameVersion',
-                'gpuWorker',
-            ]),
+            'data' => $session->load(self::RELATIONS),
         ]);
     }
 
@@ -145,7 +138,7 @@ class SessionController extends Controller
                 'sometimes',
                 'required',
                 'integer',
-                'exists:tiktok_accounts,id',
+                'exists:tik_tok_accounts,id',
             ],
             'game_version_id' => [
                 'sometimes',
@@ -175,11 +168,7 @@ class SessionController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Cập nhật livestream session thành công.',
-            'data' => $session->fresh()->load([
-                'tiktokAccount',
-                'gameVersion',
-                'gpuWorker',
-            ]),
+            'data' => $session->fresh()->load(self::RELATIONS),
         ]);
     }
 
@@ -270,6 +259,47 @@ class SessionController extends Controller
                 'data' => [
                     'current_state' => $session->fresh()->state,
                 ],
+            ], 409);
+        }
+    }
+    public function goLive(LiveSession $session): JsonResponse
+    {
+        if ($session->state === 'LIVE') {
+            return response()->json([
+                'success' => true,
+                'message' => 'Session đã ở trạng thái LIVE.',
+                'data' => $session,
+            ]);
+        }
+
+        if ($session->state !== 'READY') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Chỉ có thể Go Live khi session ở trạng thái READY.',
+                'data' => ['current_state' => $session->state],
+            ], 409);
+        }
+
+        try {
+            $updated = $this->stateMachine->transition(
+                $session->id,
+                'LIVE',
+                ['trigger' => 'admin', 'action' => 'go-live']
+            );
+            if (!$updated->started_at) {
+                $updated->started_at = now();
+                $updated->save();
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Session chuyển sang LIVE.',
+                'data' => $updated,
+            ]);
+        } catch (DomainException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
             ], 409);
         }
     }

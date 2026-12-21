@@ -156,6 +156,19 @@ services:
       context: ../../services/mock-runtime
       dockerfile: Dockerfile
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:9200:9200"
+    networks:
+      - control
+      
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    restart: unless-stopped
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+    ports:
+      - "1935:1935"
+      - "8888:8888"
     networks:
       - control
 
@@ -166,9 +179,17 @@ services:
     restart: unless-stopped
     environment:
       WORKER_AGENT_TOKEN: ${WORKER_AGENT_TOKEN:?WORKER_AGENT_TOKEN is required}
-      MOCK_RUNTIME_URL: http://mock-runtime:9000
+      RTMP_BASE_URL: rtmp://mediamtx:1935/live
+      HLS_PUBLIC_BASE_URL: http://localhost:8888/live
+      API_BASE_URL: http://api:8000
+      WORKER_CODE: worker-01
+      MAX_SESSIONS: "4"
+      HEARTBEAT_INTERVAL: "15"
     depends_on:
-      - mock-runtime
+      - mediamtx
+      - api
+    ports:
+      - "9100:9100"
     networks:
       - control
 

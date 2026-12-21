@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class LiveSession extends Model
 {
@@ -44,5 +45,9 @@ class LiveSession extends Model
     public function gpuWorker(): BelongsTo
     {
         return $this->belongsTo(GpuWorker::class);
+    }
+    public function events(): HasMany
+    {
+        return $this->hasMany(LiveEvent::class)->orderByDesc('id');
     }
 }

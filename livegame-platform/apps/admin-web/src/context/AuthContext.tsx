@@ -25,37 +25,46 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
+let initialAuthPromise: Promise<User | null> | null = null
+
+async function fetchCurrentUser(): Promise<User | null> {
+  try {
+    const res = await api.get('/api/v1/me')
+    return res.data.data
+  } catch {
+    return null
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
 
-  const fetchUser = async () => {
-    try {
-      const res = await api.get('/api/v1/me')
-      setUser(res.data.data)
-    } catch {
-      setUser(null)
-    }
-  }
-
   useEffect(() => {
+    let cancelled = false
+
     const init = async () => {
-      try {
-        await api.get('/sanctum/csrf-cookie')
-        await fetchUser()
-      } catch {
-        setUser(null)
-      } finally {
+      if (!initialAuthPromise) {
+        initialAuthPromise = fetchCurrentUser()
+      }
+      const u = await initialAuthPromise
+      if (!cancelled) {
+        setUser(u)
         setLoading(false)
       }
     }
+
     init()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const login = async (email: string, password: string) => {
     await api.get('/sanctum/csrf-cookie')
     await api.post('/api/v1/login', { email, password })
-    await fetchUser()
+    const u = await fetchCurrentUser()
+    setUser(u)
   }
 
   const logout = async () => {
@@ -63,11 +72,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await api.post('/api/v1/logout')
     } finally {
       setUser(null)
+      initialAuthPromise = null 
     }
   }
 
   const refresh = async () => {
-    await fetchUser()
+    const u = await fetchCurrentUser()
+    setUser(u)
   }
 
   return (

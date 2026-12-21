@@ -20,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureRole::class,
+            'worker.token' => \App\Http\Middleware\VerifyWorkerToken::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
