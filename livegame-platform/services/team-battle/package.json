@@ -1,0 +1,23 @@
+{
+  "name": "livegame-team-battle",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "TikTok LIVE Team Battle game runtime and OBS canvas client",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "node --test",
+    "test:watch": "node --test --watch",
+    "benchmark": "node scripts/benchmark.js",
+    "balance-sim": "node scripts/balance-simulation.js"
+  },
+  "dependencies": {
+    "dotenv": "16.4.7",
+    "socket.io": "4.8.1",
+    "tiktok-live-connector": "2.5.0"
+  }
+}
