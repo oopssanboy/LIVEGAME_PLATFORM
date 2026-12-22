@@ -13,7 +13,7 @@ return new class extends Migration
             $table->uuid('uuid')->unique();
 
             $table->foreignId('tiktok_account_id')
-                ->constrained();
+                ->constrained('tik_tok_accounts');
 
             $table->foreignId('game_version_id')
                 ->constrained();

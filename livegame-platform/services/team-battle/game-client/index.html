@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0F172A">
+  <title>Team Battle - OBS</title>
+  <link rel="preload" href="./assets/fonts/NANGGTAArtDecoRegular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game-root" class="game-root">
+    <canvas id="game-canvas" aria-label="TikTok LIVE Team Battle game"></canvas>
+    <div id="connection-status" class="connection-status" role="status">Đang kết nối máy chủ…</div>
+    <button id="sound-toggle" class="sound-toggle" type="button" aria-pressed="false" title="Bật âm thanh chiến đấu">
+      <span class="sound-toggle__icon" aria-hidden="true">♪</span>
+      <span id="sound-toggle-label">BẬT ÂM THANH</span>
+    </button>
+  </main>
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

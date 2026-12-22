@@ -39,7 +39,22 @@ RUN composer install \
 
 COPY . .
 
-RUN composer dump-autoload --optimize
+# Tạo các thư mục Laravel cần thiết
+RUN mkdir -p \
+    bootstrap/cache \
+    storage/framework/cache/data \
+    storage/framework/sessions \
+    storage/framework/views \
+    storage/logs \
+    storage/app/private
+
+# Cấp quyền ghi cho các thư mục runtime
+RUN chmod -R 775 bootstrap/cache storage
+
+# Generate optimized autoload
+# Dùng log broadcaster trong quá trình build image.
+# Reverb chỉ được kích hoạt khi container chạy.
+RUN BROADCAST_CONNECTION=log composer dump-autoload --optimize
 
 EXPOSE 8000
 
