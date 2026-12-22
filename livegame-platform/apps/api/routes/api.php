@@ -4,12 +4,9 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CatalogController;
 use App\Http\Controllers\Api\GameController;
 use App\Http\Controllers\Api\SessionController;
-<<<<<<< HEAD
 use App\Http\Controllers\Api\TikTokAccountController;
 use App\Http\Controllers\Api\UserController;
-=======
 use App\Http\Controllers\Api\WarController;
->>>>>>> 9deb52142e93d211813639e43d07e4b9a56878c3
 use App\Http\Controllers\Api\WorkerController;
 use App\Http\Controllers\Api\InternalWorkerController;
 use Illuminate\Support\Facades\Route;
@@ -55,7 +52,6 @@ Route::prefix('v1')->group(function () {
 
         // Workers
         Route::get('/workers', [WorkerController::class, 'index']);
-<<<<<<< HEAD
         Route::post('/workers', [WorkerController::class, 'store']);
         Route::patch('/workers/{worker}', [WorkerController::class, 'update']);
         Route::delete('/workers/{worker}', [WorkerController::class, 'destroy']);
@@ -65,7 +61,6 @@ Route::prefix('v1')->group(function () {
         Route::post('/users', [UserController::class, 'store']);
         Route::patch('/users/{user}', [UserController::class, 'update']);
         Route::delete('/users/{user}', [UserController::class, 'destroy']);
-=======
 
         // Province War (RBAC: war.view / war.manage / war.operate qua role)
         Route::prefix('war')->group(function () {
@@ -83,6 +78,5 @@ Route::prefix('v1')->group(function () {
             Route::get('/audits', [WarController::class, 'audits'])
                 ->middleware('role:super_admin,admin');
         });
->>>>>>> 9deb52142e93d211813639e43d07e4b9a56878c3
     });
 });

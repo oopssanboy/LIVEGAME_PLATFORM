@@ -48,7 +48,13 @@ services:
       DB_PORT: 5432
       REDIS_HOST: redis
       QUEUE_CONNECTION: redis
-      BROADCAST_CONNECTION: reverb
+      BROADCAST_CONNECTION: ${BROADCAST_CONNECTION:-reverb}
+      REVERB_APP_ID: ${REVERB_APP_ID}
+      REVERB_APP_KEY: ${REVERB_APP_KEY}
+      REVERB_APP_SECRET: ${REVERB_APP_SECRET}
+      REVERB_HOST: ${REVERB_HOST:-reverb}
+      REVERB_PORT: ${REVERB_PORT:-8080}
+      REVERB_SCHEME: ${REVERB_SCHEME:-http}
       WORKER_AGENT_URL: http://worker-agent:9100
       WORKER_AGENT_TOKEN: ${WORKER_AGENT_TOKEN:?WORKER_AGENT_TOKEN is required}
       WORKER_AGENT_TIMEOUT: 20
@@ -57,8 +63,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    volumes:
-      - ../../apps/api:/var/www/html
     ports:
       - "8000:8000"
     networks:
@@ -83,8 +87,6 @@ services:
         condition: service_started
       redis:
         condition: service_healthy
-    volumes:
-      - ../../apps/api:/var/www/html
     networks:
       - control
 
@@ -102,8 +104,6 @@ services:
     depends_on:
       api:
         condition: service_started
-    volumes:
-      - ../../apps/api:/var/www/html
     networks:
       - control
 
@@ -127,8 +127,6 @@ services:
     depends_on:
       api:
         condition: service_started
-    volumes:
-      - ../../apps/api:/var/www/html
     ports:
       - "8080:8080"
     networks:

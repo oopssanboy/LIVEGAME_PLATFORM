@@ -21,6 +21,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('tiktok_accounts');
+        Schema::dropIfExists('tik_tok_accounts');
     }
 };
