@@ -9,19 +9,23 @@ import { drawHud } from '../ui/hud.js';
 import { drawGameOver } from '../ui/game-over.js';
 
 export class Renderer {
-  constructor(ctx, dimensions, layout, visual) {
+  constructor(ctx, dimensions, layout, visual, outputDimensions = dimensions) {
     this.ctx = ctx;
-    this.ctx.imageSmoothingEnabled = true;
-    this.ctx.imageSmoothingQuality = 'high';
     this.dimensions = dimensions;
+    this.outputDimensions = outputDimensions;
+    this.scaleX = outputDimensions.width / dimensions.width;
+    this.scaleY = outputDimensions.height / dimensions.height;
     this.layout = layout;
     this.visual = visual;
     this.mapper = new LayoutMapper(dimensions, layout);
     this.qualityLevel = 0;
     this.debug = new URLSearchParams(location.search).get('debug') === '1';
     this.performanceStats = { fps: 0, frameMs: 0 };
-    this.staticLayer = this.createStaticLayer();
+
     this.setQualityLevel(0);
+    this.ctx.imageSmoothingEnabled = true;
+    this.ctx.imageSmoothingQuality = 'high';
+    this.staticLayer = this.createStaticLayer();
   }
 
   createStaticLayer() {
@@ -29,24 +33,34 @@ export class Renderer {
     // game state. Render them once instead of rebuilding gradients and paths
     // on every animation frame.
     const layer = document.createElement('canvas');
-    layer.width = this.dimensions.width;
-    layer.height = this.dimensions.height;
+    layer.width = this.outputDimensions.width;
+    layer.height = this.outputDimensions.height;
     const layerContext = layer.getContext('2d', { alpha: false });
-    drawBackground(layerContext, layer.width, layer.height, this.visual, this.layout, 0);
+    layerContext.setTransform(this.scaleX, 0, 0, this.scaleY, 0, 0);
+    drawBackground(
+      layerContext,
+      this.dimensions.width,
+      this.dimensions.height,
+      this.visual,
+      this.layout,
+      0
+    );
     drawArena(layerContext, this.mapper, this.visual, 0);
     return layer;
   }
 
   setQualityLevel(_requestedLevel = 0) {
-    // Always render at the native OBS source resolution. Resizing the backing
-    // canvas during combat clears it and causes a visible blur/jolt, so dynamic
-    // downscaling is intentionally disabled.
+    // Use the runtime output size while preserving the original logical
+    // coordinate system used by the HUD, arena, units and effects.
     this.qualityLevel = 0;
-    if (this.ctx.canvas.width !== this.dimensions.width || this.ctx.canvas.height !== this.dimensions.height) {
-      this.ctx.canvas.width = this.dimensions.width;
-      this.ctx.canvas.height = this.dimensions.height;
+    if (
+      this.ctx.canvas.width !== this.outputDimensions.width ||
+      this.ctx.canvas.height !== this.outputDimensions.height
+    ) {
+      this.ctx.canvas.width = this.outputDimensions.width;
+      this.ctx.canvas.height = this.outputDimensions.height;
     }
-    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.ctx.setTransform(this.scaleX, 0, 0, this.scaleY, 0, 0);
     this.ctx.imageSmoothingEnabled = true;
     this.ctx.imageSmoothingQuality = 'high';
   }
@@ -58,7 +72,7 @@ export class Renderer {
   render(message, effects = [], now = Date.now()) {
     const { ctx, dimensions, visual, layout } = this;
     const state = message?.gameId ? message : null;
-    ctx.drawImage(this.staticLayer, 0, 0);
+    ctx.drawImage(this.staticLayer, 0, 0, dimensions.width, dimensions.height);
 
     if (!state) {
       ctx.save();

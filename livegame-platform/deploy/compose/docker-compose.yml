@@ -175,6 +175,8 @@ services:
       context: ../../services/worker-agent
       dockerfile: Dockerfile
     restart: unless-stopped
+    security_opt:
+      - seccomp=./chromium-seccomp.json
     environment:
       WORKER_AGENT_TOKEN: ${WORKER_AGENT_TOKEN:?WORKER_AGENT_TOKEN is required}
       RTMP_BASE_URL: rtmp://mediamtx:1935/live

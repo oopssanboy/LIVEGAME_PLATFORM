@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import api, { getApiErrorMessage } from '../lib/api'
 import HlsPlayer from '../components/HlsPlayer'
+import LocalStreamPreview from '../components/LocalStreamPreview'
 
 type SessionEvent = {
   id: number
@@ -264,6 +265,7 @@ export default function SessionsPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
+      <LocalStreamPreview />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Livestream Sessions</h1>

@@ -18,15 +18,30 @@ const dimensions = layout === 'portrait'
   ? { width: 1080, height: 1920 }
   : { width: 1920, height: 1080 };
 
-canvas.width = dimensions.width;
-canvas.height = dimensions.height;
+// Keep the original logical coordinate system, but use the runtime output
+// resolution as the actual Canvas backing-store size.
+const requestedWidth = Number(params.get('width'));
+const requestedHeight = Number(params.get('height'));
+const validOutputSize =
+  Number.isInteger(requestedWidth) &&
+  Number.isInteger(requestedHeight) &&
+  requestedWidth >= 320 && requestedWidth <= 3840 &&
+  requestedHeight >= 320 && requestedHeight <= 3840 &&
+  requestedWidth * dimensions.height === requestedHeight * dimensions.width;
+
+const outputDimensions = validOutputSize
+  ? { width: requestedWidth, height: requestedHeight }
+  : dimensions;
+
+canvas.width = outputDimensions.width;
+canvas.height = outputDimensions.height;
 const requestedFps = Number(params.get('fps')) || 60;
 const targetFps = [24, 30, 40, 50, 60].includes(requestedFps) ? requestedFps : 60;
 const targetFrameMs = 1000 / targetFps;
 // Server snapshots arrive at 20 Hz. Keep ~3 snapshots in the past so
 // normal socket jitter is hidden by interpolation rather than visible snapping.
 const buffer = new StateBuffer({ interpolationDelayMs: 145, maxExtrapolationMs: 70, maxFrames: 10 });
-const renderer = new Renderer(context, dimensions, layout, VISUAL_CONFIG);
+const renderer = new Renderer(context, dimensions, layout, VISUAL_CONFIG, outputDimensions);
 const effects = [];
 const MAX_EFFECTS = 28;
 const EFFECT_TTL_MS = 2200;

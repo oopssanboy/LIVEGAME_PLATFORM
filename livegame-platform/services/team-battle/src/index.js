@@ -21,7 +21,7 @@ const clientRoot = path.join(packageRoot, 'game-client');
 const dataDir = path.resolve(packageRoot, process.env.DATA_DIR || './data');
 const host = process.env.HOST || '127.0.0.1';
 const port = Number(process.env.PORT || 3000);
-const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://127.0.0.1:3000,http://localhost:3000')
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://127.0.0.1:3000,http://localhost:3000,http://host.docker.internal:3000')
   .split(',').map((value) => value.trim()).filter(Boolean);
 const startedAt = Date.now();
 const simulatorEnabled = String(process.env.SIMULATOR ?? 'true').toLowerCase() === 'true';
